@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.01">
+  <title>Flux Music Player</title>
+  
+  <!-- Tailwind CSS para Estilização Premium -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Fontes de Estilo Moderno -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  
+  <!-- Ícones Lucide -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #09090b;
+      color: #fafafa;
+    }
+    .font-title {
+      font-family: 'Space Grotesk', sans-serif;
+    }
+    /* Estilização personalizada para barra de progresso */
+    input[type="range"]::-webkit-slider-thumb {
+      background: #22d3ee;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-32 overflow-x-hidden relative">
+
+  <!-- Background Ambient Glow -->
+  <div class="fixed inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-cyan-950/20 via-zinc-950 to-zinc-950 pointer-events-none z-[-10]"></div>
+
+  <!-- Header -->
+  <header class="border-b border-zinc-900/60 bg-zinc-950/80 backdrop-blur-md sticky top-0 z-40 px-4 py-4">
+    <div class="max-w-md mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-cyan-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-500/10">
+          <i data-lucide="music-4" class="text-white w-4 h-4"></i>
+        </div>
+        <span class="font-title text-lg font-bold tracking-tight bg-gradient-to-r from-white to-zinc-400 bg-clip-text text-transparent">Flux Player</span>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="switchTab('home')" class="p-2 text-zinc-400 hover:text-white transition" title="Início">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </button>
+        <button onclick="switchTab('library')" class="p-2 text-zinc-400 hover:text-white transition relative" title="Biblioteca">
+          <i data-lucide="library" class="w-5 h-5"></i>
+          <span id="library-dot" class="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-cyan-400 rounded-full hidden"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Container de Conteúdo -->
+  <main class="max-w-md mx-auto px-4 pt-6">
+    
+    <!-- ABA: INÍCIO E BUSCAR (HOME) -->
+    <section id="tab-home" class="tab-content">
+      <!-- Barra de Busca Avançada -->
+      <div class="relative mb-6">
+        <i data-lucide="search" class="absolute left-3.5 top-3 w-4 h-4 text-zinc-500"></i>
+        <form onsubmit="handleSearch(event)" class="w-full">
+          <input 
+            type="text" 
+            id="search-input" 
+            placeholder="Buscar músicas, artistas ou álbuns..." 
+            class="w-full pl-10 pr-4 py-2.5 rounded-full bg-zinc-900 border border-zinc-850 text-white placeholder-zinc-500 text-sm focus:outline-none focus:ring-1 focus:ring-cyan-500 transition-all font-medium"
+          />
+        </form>
+      </div>
+
+      <!-- Título Dinâmico -->
+      <h2 id="section-title" class="text-xl font-bold tracking-tight text-white mb-4">Recomendações do Dia</h2>
+
+      <!-- Lista de Músicas -->
+      <div id="songs-list" class="flex flex-col gap-2">
+        <!-- Injetado dinamicamente -->
+        <div class="text-center text-zinc-500 py-12">Carregando músicas...</div>
+      </div>
+    </section>
+
+
+    <!-- ABA: SUA BIBLIOTECA -->
+    <section id="tab-library" class="tab-content hidden">
+      <div class="flex items-center gap-2.5 mb-6">
+        <div class="w-10 h-10 rounded-full bg-cyan-500/10 flex items-center justify-center border border-cyan-500/20">
+          <i data-lucide="heart" class="text-cyan-400 w-5 h-5 fill-cyan-400"></i>
+        </div>
+        <div>
+          <h1 class="text-2xl font-bold text-white tracking-tight">Músicas Curtidas</h1>
+          <p id="library-count" class="text-xs text-zinc-500">0 salvas</p>
+        </div>
+      </div>
+
+      <div id="liked-songs-list" class="flex flex-col gap-2">
+        <!-- Injetado dinamicamente -->
+        <div class="text-center py-12 px-6 border border-dashed border-zinc-850 rounded-2xl bg-zinc-900/10">
+          <p class="text-zinc-400 text-sm font-semibold">Nenhuma música curtida ainda</p>
+          <p class="text-xs text-zinc-600 mt-1 max-w-[240px] mx-auto">Navegue pelas recomendações ou busque suas faixas prediletas e clique no coração!</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Player de Áudio Flutuante (Bottom Bar) -->
+  <div id="bottom-player" class="fixed bottom-0 left-0 right-0 border-t border-zinc-900/85 bg-zinc-950/95 backdrop-blur-lg px-4 py-3 pb-safe z-50 transition-all duration-300">
+    <div class="max-w-md mx-auto">
+      <!-- Timeline Control -->
+      <div class="flex items-center justify-between gap-3 mb-2">
+        <span id="time-current" class="text-[10px] font-mono text-zinc-500">0:00</span>
+        <input 
+          type="range" 
+          id="player-timeline" 
+          val="0" 
+          min="0" 
+          max="30" 
+          oninput="handleSeek(this.value)"
+          class="flex-1 accent-cyan-400 h-1 bg-zinc-850 rounded-lg appearance-none outline-none cursor-pointer"
+        />
+        <span id="time-duration" class="text-[10px] font-mono text-zinc-400">0:30</span>
+      </div>
+
+      <div class="flex items-center justify-between">
+        <!-- Track metadata -->
+        <div class="flex items-center gap-3 max-w-[50%]">
+          <img id="player-cover" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><rect width='100%' height='100%' fill='%2318181b'/></svg>" class="w-11 h-11 rounded-lg object-cover bg-zinc-900 border border-zinc-900 shadow" alt="" />
+          <div class="overflow-hidden">
+            <h4 id="player-title" class="text-sm font-semibold text-white whitespace-nowrap overflow-hidden text-overflow-ellipsis">Nenhuma tocando</h4>
+            <p id="player-artist" class="text-xs text-zinc-500 whitespace-nowrap overflow-hidden text-overflow-ellipsis">Selecione uma faixa</p>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex items-center gap-4">
+          <button onclick="toggleFavoriteCurrent()" class="p-2 text-zinc-400 hover:text-cyan-400 transition">
+            <i id="btn-favorite" data-lucide="heart" class="w-5 h-5"></i>
+          </button>
+          
+          <button onclick="togglePlay()" class="w-10 h-10 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 active:scale-95 transition shadow-md shadow-white/5">
+            <i id="btn-play-icon" data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i>
+          </button>
+          
+          <button id="btn-download" onclick="downloadCurrent()" class="p-2 text-zinc-400 hover:text-emerald-400 transition" disabled>
+            <i data-lucide="download" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tag de áudio HTML nativo -->
+  <audio id="audio-engine" class="hidden"></audio>
+
+  <!-- Script JavaScript principal -->
+  <script>
+    // Configurações e Estado Inicial
+    let currentTracks = [];
+    let currentTrackIndex = -1;
+    let isPlaying = false;
+    let favorites = new Set(JSON.parse(localStorage.getItem('copy_player_favorites') || '[]'));
+
+    const audioEngine = document.getElementById('audio-engine');
+    const playBtnIcon = document.getElementById('btn-play-icon');
+    const playerTimeCurrent = document.getElementById('time-current');
+    const playerTimeDuration = document.getElementById('time-duration');
+    const playerTimeline = document.getElementById('player-timeline');
+
+    // Inicialização ao carregar
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      loadRecommendations();
+      updateLibraryUI();
+      setupAudioListeners();
+    });
+
+    // Registrar observadores do reprodutor
+    function setupAudioListeners() {
+      audioEngine.addEventListener('timeupdate', () => {
+        const cur = audioEngine.currentTime || 0;
+        const dur = audioEngine.duration || 30;
+        playerTimeCurrent.innerText = formatTime(cur);
+        playerTimeline.value = cur;
+        playerTimeline.max = dur;
+      });
+
+      audioEngine.addEventListener('loadedmetadata', () => {
+        const dur = audioEngine.duration || 30;
+        playerTimeDuration.innerText = formatTime(dur);
+        playerTimeline.max = dur;
+      });
+
+      audioEngine.addEventListener('ended', () => {
+        nextTrack();
+      });
+    }
+
+    // Formatar segundos em tempo legível (0:00)
+    function formatTime(s) {
+      const minutes = Math.floor(s / 60);
+      const seconds = Math.floor(s % 60);
+      return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+    }
+
+    // Alternar entre abas (Início vs Biblioteca)
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+      
+      // Mapeamento visual das cores no rodapé/botões se necessário
+      if(tab === 'library') {
+        renderLibrary();
+      }
+    }
+
+    // Carregar recomendações de música iniciais (Feed População iTunes)
+    async function loadRecommendations() {
+      try {
+        const res = await fetch('https://itunes.apple.com/search?term=pop+hits&entity=song&limit=15');
+        const data = await res.json();
+        
+        currentTracks = data.results.map(t => parseTrack(t));
+        renderCatalog(currentTracks, 'songs-list');
+      } catch (err) {
+        document.getElementById('songs-list').innerHTML = `<div class="text-center text-red-400 py-12 text-sm">Erro ao buscar músicas. Verifique sua conexão.</div>`;
+      }
+    }
+
+    // Tratar busca por termo do usuário
+    async function handleSearch(e) {
+      e.preventDefault();
+      const term = document.getElementById('search-input').value.trim();
+      if (!term) return;
+
+      document.getElementById('songs-list').innerHTML = `<div class="text-center text-zinc-500 py-12 text-sm">Buscando músicas...</div>`;
+      document.getElementById('section-title').innerText = `Busca: "${term}"`;
+
+      try {
+        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=25`);
+        const data = await res.json();
+        
+        currentTracks = data.results.map(t => parseTrack(t));
+        if (currentTracks.length === 0) {
+          document.getElementById('songs-list').innerHTML = `<div class="text-center text-zinc-500 py-12 text-sm">Nenhum resultado encontrado.</div>`;
+        } else {
+          renderCatalog(currentTracks, 'songs-list');
+        }
+      } catch (err) {
+        document.getElementById('songs-list').innerHTML = `<div class="text-center text-red-400 py-12 text-sm">Incapaz de completar a busca.</div>`;
+      }
+    }
+
+    // Converter dados originais do iTunes no formato limpo padrão
+    function parseTrack(t) {
+      return {
+        id: String(t.trackId),
+        title: t.trackName,
+        artist: t.artistName,
+        album: t.collectionName || 'Single',
+        coverUrl: t.artworkUrl100.replace('100x100bb', '400x400bb'),
+        audioUrl: t.previewUrl || ''
+      };
+    }
+
+    // Renderizar lista de músicas nas visualizações
+    function renderCatalog(tracks, listElementId) {
+      const container = document.getElementById(listElementId);
+      container.innerHTML = '';
+
+      tracks.forEach((track, index) => {
+        const isFav = favorites.has(track.id);
+        const card = document.createElement('div');
+        card.className = "flex items-center justify-between p-2.5 rounded-2xl bg-zinc-900/40 hover:bg-zinc-900 border border-zinc-950 hover:border-zinc-800/80 transition-all cursor-pointer group";
+        
+        card.innerHTML = `
+          <div class="flex items-center gap-3 flex-1 min-w-0" onclick="playAtIndex(${index}, ${JSON.stringify(tracks).replace(/"/g, '&quot;')})">
+            <div class="relative w-11 h-11 rounded-lg overflow-hidden bg-zinc-900 flex-shrink-0">
+              <img src="${track.coverUrl}" class="w-full h-full object-cover" alt="" />
+              <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                <i data-lucide="play" class="w-4 h-4 text-white fill-current"></i>
+              </div>
+            </div>
+            <div class="min-w-0 flex-1">
+              <h4 class="text-xs font-semibold text-white truncate">${track.title}</h4>
+              <p class="text-[11px] text-zinc-500 truncate mt-0.5">${track.artist}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1">
+            <button onclick="toggleFavoriteItem(event, '${track.id}', ${JSON.stringify(track).replace(/"/g, '&quot;')})" class="p-2.5 text-zinc-500 hover:text-cyan-400 active:scale-90 transition">
+              <i data-lucide="heart" class="w-4 h-4 ${isFav ? 'text-cyan-400 fill-cyan-400' : ''}"></i>
+            </button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+      lucide.createIcons();
+    }
+
+    // Tocar a música no índice indicado
+    function playAtIndex(index, customQueue) {
+      if(customQueue) {
+        currentTracks = customQueue;
+      }
+      currentTrackIndex = index;
+      const track = currentTracks[currentTrackIndex];
+      if(!track) return;
+
+      // Injetar dados no tocador
+      document.getElementById('player-cover').src = track.coverUrl;
+      document.getElementById('player-title').innerText = track.title;
+      document.getElementById('player-artist').innerText = track.artist;
+      document.getElementById('btn-download').removeAttribute('disabled');
+
+      audioEngine.src = track.audioUrl;
+      audioEngine.play()
+        .then(() => {
+          isPlaying = true;
+          updatePlayButtonUI();
+        })
+        .catch(err => {
+          console.warn("Autoplay bloqueado aguardando interação:", err);
+        });
+
+      updateFavoriteButtonUI(track.id);
+    }
+
+    // Play/Pause do Player
+    function togglePlay() {
+      if(currentTrackIndex === -1 && currentTracks.length > 0) {
+        playAtIndex(0);
+        return;
+      }
+      if(currentTrackIndex === -1) return;
+
+      if(isPlaying) {
+        audioEngine.pause();
+        isPlaying = false;
+      } else {
+        audioEngine.play().catch(()=>{});
+        isPlaying = true;
+      }
+      updatePlayButtonUI();
+    }
+
+    // Próxima música automaticamente
+    function nextTrack() {
+      if (currentTracks.length === 0) return;
+      let nextIdx = currentTrackIndex + 1;
+      if (nextIdx >= currentTracks.length) {
+        nextIdx = 0;
+      }
+      playAtIndex(nextIdx);
+    }
+
+    // Controle deslizante da Timeline
+    function handleSeek(val) {
+      audioEngine.currentTime = val;
+    }
+
+    // Sincronizar o ícone de Play/Pause
+    function updatePlayButtonUI() {
+      if(isPlaying) {
+        playBtnIcon.setAttribute('data-lucide', 'pause');
+      } else {
+        playBtnIcon.setAttribute('data-lucide', 'play');
+      }
+      lucide.createIcons();
+    }
+
+    // Baixar música atual via download nativo do browser (iTunes source)
+    function downloadCurrent() {
+      if(currentTrackIndex === -1) return;
+      const track = currentTracks[currentTrackIndex];
+      if(!track || !track.audioUrl) return;
+
+      // Cria um link oculto e força o browser a salvar a mídia de preview
+      const link = document.createElement("a");
+      link.href = track.audioUrl;
+      link.setAttribute("download", `${track.artist} - ${track.title}.m4a`);
+      link.setAttribute("target", "_blank");
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    // Favoritar a música atual que está tocando
+    function toggleFavoriteCurrent() {
+      if(currentTrackIndex === -1) return;
+      const track = currentTracks[currentTrackIndex];
+      const isFav = favorites.has(track.id);
+      
+      toggleFavoriteItem(null, track.id, track);
+      updateFavoriteButtonUI(track.id);
+    }
+
+    // Favoritar qualquer faixa de listas
+    function toggleFavoriteItem(event, trackId, trackData) {
+      if(event) {
+        event.stopPropagation();
+      }
+
+      if (favorites.has(trackId)) {
+        favorites.delete(trackId);
+        localStorage.removeItem(`copy_track_meta_${trackId}`);
+      } else {
+        favorites.add(trackId);
+        if (trackData) {
+          localStorage.setItem(`copy_track_meta_${trackId}`, JSON.stringify(trackData));
+        }
+      }
+
+      // Persistir no localStorage
+      localStorage.setItem('copy_player_favorites', JSON.stringify(Array.from(favorites)));
+      
+      updateLibraryUI();
+
+      // Recarregar os cards visuais para refletir o status
+      if (currentTrackIndex !== -1 && currentTracks[currentTrackIndex].id === trackId) {
+        updateFavoriteButtonUI(trackId);
+      }
+
+      // Se estiver visualizando a biblioteca, re-renderizar a fila de curtidas
+      if(!document.getElementById('tab-library').classList.contains('hidden')) {
+        renderLibrary();
+      } else {
+        // Recarregar lista do catálogo na home de forma limpa
+        renderCatalog(currentTracks, 'songs-list');
+      }
+    }
+
+    // Sincronizar estado visual do botão favoritar principal
+    function updateFavoriteButtonUI(trackId) {
+      const isFav = favorites.has(trackId);
+      const btn = document.getElementById('btn-favorite');
+      if(isFav) {
+        btn.classList.add('text-cyan-400', 'fill-cyan-400');
+      } else {
+        btn.classList.remove('text-cyan-400', 'fill-cyan-400');
+      }
+    }
+
+    // Atualizar marcadores flutuantes na navegação
+    function updateLibraryUI() {
+      const dot = document.getElementById('library-dot');
+      if (favorites.size > 0) {
+        dot.classList.remove('hidden');
+      } else {
+        dot.classList.add('hidden');
+      }
+    }
+
+    // Renderizar lista das músicas salvas localmente
+    function renderLibrary() {
+      const listContainer = document.getElementById('liked-songs-list');
+      const countLabel = document.getElementById('library-count');
+      
+      countLabel.innerText = `${favorites.size} ${favorites.size === 1 ? 'música' : 'músicas'} salvas`;
+
+      if (favorites.size === 0) {
+        listContainer.innerHTML = `
+          <div class="text-center py-12 px-6 border border-dashed border-zinc-850 rounded-2xl bg-zinc-900/10">
+            <p class="text-zinc-650 text-sm font-semibold">Nenhuma música curtida ainda</p>
+            <p class="text-xs text-zinc-650 mt-1 max-w-[240px] mx-auto">Busque ou selecione suas faixas favoritas e curta-as para encontrá-las facilmente por aqui!</p>
+          </div>
+        `;
+        return;
+      }
+
+      // Reconstruir lista a partir de metadados persistidos
+      const favoriteTracks = Array.from(favorites).map(id => {
+        const raw = localStorage.getItem(`copy_track_meta_${id}`);
+        return raw ? JSON.parse(raw) : null;
+      }).filter(t => t !== null);
+
+      renderCatalog(favoriteTracks, 'liked-songs-list');
+    }
+  </script>
+</body>
+</html>
